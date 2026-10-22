@@ -30,7 +30,6 @@ linters:
     usetesting:
       os-temp-dir: true
   exclusions:
-    generated: lax
     presets:
       - comments
       - common-false-positives
@@ -42,17 +41,11 @@ linters:
         text: (?i)Warn(WithPos|Fixable)?
     paths:
       - checkers/rules
-      - third_party$
-      - builtin$
-      - examples$
 formatters:
   enable:
     - gofmt
     - goimports
   exclusions:
-    generated: lax
     paths:
       - checkers/rules
-      - third_party$
-      - builtin$
-      - examples$
+
