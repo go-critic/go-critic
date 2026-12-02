@@ -1601,8 +1601,11 @@ var PrecompiledRules = &ir.File{
 			DocAfter:    "fmt.Sprintf(`%q`, s)",
 			Rules: []ir.Rule{
 				{
-					Line:           491,
-					SyntaxPatterns: []ir.PatternString{{Line: 491, Value: "fmt.Sprintf($s, $*_)"}},
+					Line: 491,
+					SyntaxPatterns: []ir.PatternString{
+						{Line: 491, Value: "fmt.Sprintf($s, $*_)"},
+						{Line: 491, Value: "fmt.Errorf($s, $*_)"},
+					},
 					ReportTemplate: "use %q instead of \"%s\" for quoted strings",
 					WhereExpr: ir.FilterExpr{
 						Line: 492,
@@ -1627,8 +1630,11 @@ var PrecompiledRules = &ir.File{
 					},
 				},
 				{
-					Line:           498,
-					SyntaxPatterns: []ir.PatternString{{Line: 498, Value: "fmt.Sprintf($s, $*_)"}},
+					Line: 498,
+					SyntaxPatterns: []ir.PatternString{
+						{Line: 498, Value: "fmt.Sprintf($s, $*_)"},
+						{Line: 498, Value: "fmt.Errorf($s, $*_)"},
+					},
 					ReportTemplate: "use %#q instead of \"`%s`\" for backquoted strings",
 					WhereExpr: ir.FilterExpr{
 						Line:  499,
