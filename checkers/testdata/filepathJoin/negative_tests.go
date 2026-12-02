@@ -13,4 +13,9 @@ func goodArgs() {
 	_ = filepath.Join(dir, "file.go")
 
 	_ = filepath.Join(`testdata`, `a`, `b.txt`)
+
+	_ = filepath.Join("/modules", filename)
+	_ = filepath.Join("/", "var", "lib", filename)
+	_ = filepath.Join(`/modules`, filename)
+	_ = filepath.Join("\x2fmodules", filename)
 }
