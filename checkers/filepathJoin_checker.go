@@ -2,6 +2,7 @@ package checkers
 
 import (
 	"go/ast"
+	"strconv"
 	"strings"
 
 	"github.com/go-critic/go-critic/checkers/internal/astwalk"
@@ -34,16 +35,23 @@ func (c *filepathJoinChecker) VisitExpr(expr ast.Expr) {
 		return
 	}
 
-	for _, arg := range call.Args {
+	for i, arg := range call.Args {
 		arg, ok := arg.(*ast.BasicLit)
-		if ok && c.hasSeparator(arg) {
+		if ok && c.hasSeparator(arg, i == 0) {
 			c.warnSeparator(arg)
 		}
 	}
 }
 
-func (c *filepathJoinChecker) hasSeparator(v *ast.BasicLit) bool {
-	return strings.ContainsAny(v.Value, `/\`)
+func (c *filepathJoinChecker) hasSeparator(v *ast.BasicLit, first bool) bool {
+	path, err := strconv.Unquote(v.Value)
+	if err != nil {
+		return false
+	}
+	if first {
+		path = strings.TrimPrefix(path, "/")
+	}
+	return strings.ContainsAny(path, `/\`)
 }
 
 func (c *filepathJoinChecker) warnSeparator(sep ast.Expr) {
