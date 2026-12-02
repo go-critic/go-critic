@@ -488,14 +488,14 @@ func syncMapLoadAndDelete(m dsl.Matcher) {
 //doc:before  fmt.Sprintf(`"%s"`, s)
 //doc:after   fmt.Sprintf(`%q`, s)
 func sprintfQuotedString(m dsl.Matcher) {
-	m.Match(`fmt.Sprintf($s, $*_)`).
+	m.Match(`fmt.Sprintf($s, $*_)`, `fmt.Errorf($s, $*_)`).
 		Where(m["s"].Text.Matches("^`.*\"%s\".*`$") ||
 			m["s"].Text.Matches(`^".*\\"%s\\".*"$`)).
 		Report(`use %q instead of "%s" for quoted strings`)
 
 	// Matches a double-quoted format string containing a backquoted "%s",
 	// e.g. "`%s`".
-	m.Match(`fmt.Sprintf($s, $*_)`).
+	m.Match(`fmt.Sprintf($s, $*_)`, `fmt.Errorf($s, $*_)`).
 		Where(m["s"].Text.Matches("^\".*`%s`.*\"$")).
 		Report("use %#q instead of \"`%s`\" for backquoted strings")
 }
