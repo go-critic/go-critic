@@ -1,0 +1,2 @@
+check -enable=badRegexp,regexpSimplify ./src/testapp | default.golden
+check -enable=badRegexp,regexpSimplify -@badRegexp.packagePaths=example.com/regexp-wrapper-test/src/cachedregexp -@regexpSimplify.packagePaths=example.com/regexp-wrapper-test/src/cachedregexp ./src/testapp | configured.golden

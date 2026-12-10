@@ -1,0 +1,5 @@
+exit status 1
+./src/testapp/compile.go:10:25: badRegexp: dangling or redundant ^, maybe \^ is intended?
+./src/testapp/compile.go:15:27: badRegexp: dangling or redundant ^, maybe \^ is intended?
+./src/testapp/compile.go:11:26: regexpSimplify: can re-write `(?:a|b|c)   [a-z][a-z]*` as `[abc] {3}[a-z]+`
+./src/testapp/compile.go:16:27: regexpSimplify: can re-write `(?:a|b|c)   [a-z][a-z]*` as `[abc] {3}[a-z]+`
