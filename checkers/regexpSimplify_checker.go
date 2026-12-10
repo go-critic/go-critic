@@ -18,6 +18,9 @@ func init() {
 	var info linter.CheckerInfo
 	info.Name = "regexpSimplify"
 	info.Tags = []string{linter.StyleTag, linter.ExperimentalTag, linter.OpinionatedTag}
+	info.Params = linter.CheckerParams{
+		"packagePaths": {Value: "", Usage: regexpPackagePathsUsage},
+	}
 	info.Summary = "Detects regexp patterns that can be simplified"
 	info.Before = "regexp.MustCompile(`(?:a|b|c)   [a-z][a-z]*`)"
 	info.After = "regexp.MustCompile(`[abc] {3}[a-z]+`)"
@@ -32,9 +35,10 @@ func init() {
 			NoLiterals: true,
 		}
 		c := &regexpSimplifyChecker{
-			ctx:    ctx,
-			parser: syntax.NewParser(opts),
-			out:    &strings.Builder{},
+			ctx:      ctx,
+			packages: regexpPackagePaths(info.Params.String("packagePaths")),
+			parser:   syntax.NewParser(opts),
+			out:      &strings.Builder{},
 		}
 		return astwalk.WalkerForExpr(c), nil
 	})
@@ -42,8 +46,9 @@ func init() {
 
 type regexpSimplifyChecker struct {
 	astwalk.WalkHandler
-	ctx    *linter.CheckerContext
-	parser *syntax.Parser
+	ctx      *linter.CheckerContext
+	packages map[string]bool
+	parser   *syntax.Parser
 
 	// out is a tmp buffer where we build a simplified regexp pattern.
 	out *strings.Builder
@@ -57,30 +62,30 @@ func (c *regexpSimplifyChecker) VisitExpr(x ast.Expr) {
 		return
 	}
 
-	switch qualifiedName(call.Fun) {
-	case "regexp.Compile", "regexp.MustCompile":
-		cv := c.ctx.TypesInfo.Types[call.Args[0]].Value
-		if cv == nil || cv.Kind() != constant.String {
-			return
-		}
-		pat := constant.StringVal(cv)
-		if len(pat) > 60 {
-			// Skip scary regexp patterns for now.
+	if !isRegexpCompileCall(c.ctx.TypesInfo, call, c.packages) {
+		return
+	}
+	cv := c.ctx.TypesInfo.Types[call.Args[0]].Value
+	if cv == nil || cv.Kind() != constant.String {
+		return
+	}
+	pat := constant.StringVal(cv)
+	if len(pat) > 60 {
+		// Skip scary regexp patterns for now.
+		return
+	}
+
+	// Only do 2 passes.
+	simplified := pat
+	for pass := 0; pass < 2; pass++ {
+		candidate := c.simplify(pass, simplified)
+		if candidate == "" {
 			break
 		}
-
-		// Only do 2 passes.
-		simplified := pat
-		for pass := 0; pass < 2; pass++ {
-			candidate := c.simplify(pass, simplified)
-			if candidate == "" {
-				break
-			}
-			simplified = candidate
-		}
-		if simplified != "" && simplified != pat {
-			c.warn(call.Args[0], pat, simplified)
-		}
+		simplified = candidate
+	}
+	if simplified != "" && simplified != pat {
+		c.warn(call.Args[0], pat, simplified)
 	}
 }
 

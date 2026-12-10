@@ -334,6 +334,16 @@ regexp.MustCompile(`^(?:aa|bb|cc)foo[ab]`)
 ```
 
 
+Checker parameters:
+<ul>
+<li>
+
+  `@badRegexp.packagePaths` comma-separated import paths of additional packages with regexp-compatible Compile and MustCompile functions (default )
+
+</li>
+
+</ul>
+
 ## badSorting
 
 [
@@ -2033,6 +2043,16 @@ regexp.MustCompile(`(?:a|b|c)   [a-z][a-z]*`)
 regexp.MustCompile(`[abc] {3}[a-z]+`)
 ```
 
+
+Checker parameters:
+<ul>
+<li>
+
+  `@regexpSimplify.packagePaths` comma-separated import paths of additional packages with regexp-compatible Compile and MustCompile functions (default )
+
+</li>
+
+</ul>
 
 ## returnAfterHttpError
 

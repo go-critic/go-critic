@@ -18,6 +18,9 @@ func init() {
 	var info linter.CheckerInfo
 	info.Name = "badRegexp"
 	info.Tags = []string{linter.DiagnosticTag, linter.ExperimentalTag}
+	info.Params = linter.CheckerParams{
+		"packagePaths": {Value: "", Usage: regexpPackagePathsUsage},
+	}
 	info.Summary = "Detects suspicious regexp patterns"
 	info.Before = "regexp.MustCompile(`(?:^aa|bb|cc)foo[aba]`)"
 	info.After = "regexp.MustCompile(`^(?:aa|bb|cc)foo[ab]`)"
@@ -25,8 +28,9 @@ func init() {
 	collection.AddChecker(&info, func(ctx *linter.CheckerContext) (linter.FileWalker, error) {
 		opts := &syntax.ParserOptions{}
 		c := &badRegexpChecker{
-			ctx:    ctx,
-			parser: syntax.NewParser(opts),
+			ctx:      ctx,
+			packages: regexpPackagePaths(info.Params.String("packagePaths")),
+			parser:   syntax.NewParser(opts),
 		}
 		return astwalk.WalkerForExpr(c), nil
 	})
@@ -34,7 +38,8 @@ func init() {
 
 type badRegexpChecker struct {
 	astwalk.WalkHandler
-	ctx *linter.CheckerContext
+	ctx      *linter.CheckerContext
+	packages map[string]bool
 
 	parser *syntax.Parser
 	cause  ast.Expr
@@ -51,16 +56,16 @@ func (c *badRegexpChecker) VisitExpr(x ast.Expr) {
 		return
 	}
 
-	switch qualifiedName(call.Fun) {
-	case "regexp.Compile", "regexp.MustCompile":
-		cv := c.ctx.TypesInfo.Types[call.Args[0]].Value
-		if cv == nil || cv.Kind() != constant.String {
-			return
-		}
-		pat := constant.StringVal(cv)
-		c.cause = call.Args[0]
-		c.checkPattern(pat)
+	if !isRegexpCompileCall(c.ctx.TypesInfo, call, c.packages) {
+		return
 	}
+	cv := c.ctx.TypesInfo.Types[call.Args[0]].Value
+	if cv == nil || cv.Kind() != constant.String {
+		return
+	}
+	pat := constant.StringVal(cv)
+	c.cause = call.Args[0]
+	c.checkPattern(pat)
 }
 
 func (c *badRegexpChecker) checkPattern(pat string) {
