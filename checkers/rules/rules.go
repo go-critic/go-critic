@@ -779,7 +779,7 @@ func uncheckedInlineErr(m dsl.Matcher) {
 		`if $*_, $err := $_($*_); $err2 != nil { $*_ }`,
 		`if $*_, $err = $_($*_); $err2 != nil { $*_ }`).
 		Where(m["err"].Type.Implements("error") && m["err2"].Type.Implements("error") &&
-			m["err"].Text != m["err2"].Text).
+			m["err"].Text != m["err2"].Text && !m["err2"].Contains(`$_($*_, $err, $*_)`)).
 		Report("$err error is unchecked, maybe intended to check it instead of $err2").
 		At(m["err"])
 }
