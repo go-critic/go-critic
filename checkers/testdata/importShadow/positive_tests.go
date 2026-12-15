@@ -54,3 +54,39 @@ func renamedImportShadow1(mymath1 int) {}
 
 /*! shadow of imported package 'mymath2' */
 func renamedImportShadow2(mymath2 int) {}
+
+func shadowedByLiteralParam() {
+	handler := func(
+		/*! shadow of imported package 'math' */
+		/*! shadow of imported package 'fmt' */
+		math, fmt int,
+	) {
+		_ = func(
+			/*! shadow of imported package 'mymath1' */
+			mymath1 int,
+		) (
+			/*! shadow of imported from 'github.com/go-critic/go-critic/linter' package 'linter' */
+			linter int,
+		) {
+			return mymath1
+		}
+	}
+	handler(0, 0)
+}
+
+var packageLiteral = func(
+	/*! shadow of imported package 'mymath2' */
+	mymath2 int,
+) {
+}
+
+func shadowedInReturnedLiteral() func(int) {
+	return func(
+		/*! shadow of imported package 'fmt' */
+		fmt int,
+	) {
+		/*! shadow of imported package 'math' */
+		math := fmt
+		_ = math
+	}
+}
