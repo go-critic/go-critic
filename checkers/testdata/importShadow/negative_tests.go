@@ -26,3 +26,11 @@ func blankParam(_ int) {
 	_, x := 1, 2
 	_ = x
 }
+
+type signature func(math int) (fmt string)
+
+var _ = func(_ linter.CheckerInfo) {}
+
+var _ = func(linter.CheckerInfo, func(math int) (fmt string)) (int, linter.CheckerInfo) {
+	return 0, linter.CheckerInfo{}
+}
