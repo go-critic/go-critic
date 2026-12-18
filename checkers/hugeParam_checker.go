@@ -2,6 +2,7 @@ package checkers
 
 import (
 	"go/ast"
+	"go/types"
 
 	"github.com/go-critic/go-critic/checkers/internal/astwalk"
 	"github.com/go-critic/go-critic/linter"
@@ -36,12 +37,15 @@ type hugeParamChecker struct {
 	ctx *linter.CheckerContext
 
 	sizeThreshold int64
+
+	assertedPkg    *types.Package
+	assertedIfaces []*types.Interface
 }
 
 func (c *hugeParamChecker) VisitFuncDecl(decl *ast.FuncDecl) {
 	// TODO(quasilyte): maybe it's worthwhile to permit skipping
 	// test files for this checker?
-	if c.isImplementStringer(decl) {
+	if c.isImplementStringer(decl) || c.isAssertedInterfaceMethod(decl) {
 		return
 	}
 
@@ -64,6 +68,52 @@ func (*hugeParamChecker) isImplementStringer(decl *ast.FuncDecl) bool {
 	}
 
 	return false
+}
+
+// isAssertedInterfaceMethod checks that decl is a method of an interface
+// that is asserted in the package, like `var _ I = (*T)(nil)`.
+func (c *hugeParamChecker) isAssertedInterfaceMethod(decl *ast.FuncDecl) bool {
+	if decl.Recv == nil || len(decl.Recv.List) != 1 {
+		return false
+	}
+
+	typ := c.ctx.TypeOf(decl.Recv.List[0].Type)
+	if ptr, ok := typ.(*types.Pointer); ok {
+		typ = ptr.Elem()
+	}
+
+	for _, iface := range c.assertedInterfaces() {
+		if !types.Implements(typ, iface) && !types.Implements(types.NewPointer(typ), iface) {
+			continue
+		}
+		for i := 0; i < iface.NumMethods(); i++ {
+			if iface.Method(i).Name() == decl.Name.Name {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func (c *hugeParamChecker) assertedInterfaces() []*types.Interface {
+	if c.assertedPkg == c.ctx.Pkg {
+		return c.assertedIfaces
+	}
+
+	c.assertedPkg = c.ctx.Pkg
+	c.assertedIfaces = nil
+	for id, obj := range c.ctx.TypesInfo.Defs {
+		v, ok := obj.(*types.Var)
+		if !ok || id.Name != "_" || v.Kind() != types.PackageVar {
+			continue
+		}
+		if iface, ok := v.Type().Underlying().(*types.Interface); ok {
+			c.assertedIfaces = append(c.assertedIfaces, iface)
+		}
+	}
+
+	return c.assertedIfaces
 }
 
 func (c *hugeParamChecker) checkParams(params []*ast.Field) {

@@ -28,3 +28,19 @@ type Maybe[V any] struct {
 }
 
 func (m Maybe[V]) Fn() {}
+
+type handler interface {
+	Handle(x bigStruct)
+}
+
+type valueHandler struct{}
+
+var _ handler = valueHandler{}
+
+func (valueHandler) Handle(x bigStruct) {}
+
+type ptrHandler struct{}
+
+var _ handler = (*ptrHandler)(nil)
+
+func (*ptrHandler) Handle(x bigStruct) {}
