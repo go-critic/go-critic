@@ -25,3 +25,15 @@ func mixedBigObjects(x bigStruct, y [20][]int) {}
 /*! x is heavy (80 bytes); consider passing it by pointer */
 /*! y is heavy (160 bytes); consider passing it by pointer */
 func (x bigStruct) bigRecv(y [2]bigStruct) {}
+
+type notAssertedServer interface {
+	Serve(x bigStruct)
+}
+
+type server struct{}
+
+/*! x is heavy (80 bytes); consider passing it by pointer */
+func (*ptrHandler) notHandle(x bigStruct) {}
+
+/*! x is heavy (80 bytes); consider passing it by pointer */
+func (server) Serve(x bigStruct) {}
