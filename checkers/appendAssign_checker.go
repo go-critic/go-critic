@@ -41,7 +41,7 @@ func (c *appendAssignChecker) VisitStmt(stmt ast.Stmt) {
 	}
 	for i, rhs := range assign.Rhs {
 		call, ok := rhs.(*ast.CallExpr)
-		if !ok || qualifiedName(call.Fun) != "append" {
+		if !ok || len(call.Args) == 0 || qualifiedName(call.Fun) != "append" {
 			continue
 		}
 		c.checkAppend(assign.Lhs[i], call)
@@ -62,13 +62,14 @@ func (c *appendAssignChecker) checkAppend(x ast.Expr, call *ast.CallExpr) {
 		}
 	}
 
+	src := c.appendSource(call.Args[0])
 	switch x := x.(type) {
 	case *ast.Ident:
 		if x.Name == "_" {
 			return // Don't check assignments to blank ident
 		}
 	case *ast.IndexExpr:
-		if !astp.IsIndexExpr(call.Args[0]) {
+		if !astp.IsIndexExpr(src) {
 			// Most likely `m[k] = append(x, ...)`
 			// pattern, where x was retrieved by m[k] before.
 			//
@@ -79,7 +80,7 @@ func (c *appendAssignChecker) checkAppend(x ast.Expr, call *ast.CallExpr) {
 		}
 	}
 
-	switch y := call.Args[0].(type) {
+	switch y := src.(type) {
 	case *ast.SliceExpr:
 		if _, ok := c.ctx.TypeOf(y.X).(*types.Array); ok {
 			// Arrays are frequently used as scratch storages.
@@ -88,6 +89,26 @@ func (c *appendAssignChecker) checkAppend(x ast.Expr, call *ast.CallExpr) {
 		c.matchSlices(call, x, y.X)
 	case *ast.IndexExpr, *ast.Ident, *ast.SelectorExpr:
 		c.matchSlices(call, x, y)
+	}
+}
+
+// Follow only the first argument: append(append(ys, xs...), zs...)
+// can reuse the backing array of ys.
+func (c *appendAssignChecker) appendSource(src ast.Expr) ast.Expr {
+	for {
+		call, ok := ast.Unparen(src).(*ast.CallExpr)
+		if !ok || len(call.Args) == 0 {
+			return src
+		}
+		id, ok := ast.Unparen(call.Fun).(*ast.Ident)
+		if !ok || c.ctx.TypesInfo.ObjectOf(id) != types.Universe.Lookup("append") {
+			return src
+		}
+		src = ast.Unparen(call.Args[0])
+		if s, ok := src.(*ast.SliceExpr); ok && s.Slice3 && astequal.Expr(ast.Unparen(s.High), ast.Unparen(s.Max)) {
+			// Appending to ys[:i:i] cannot overwrite elements of ys.
+			return nil
+		}
 	}
 }
 
