@@ -71,6 +71,38 @@ func permittedAppends() {
 	xsMap["10"] = append(xsMap["10"], 1, 2)
 }
 
+func permittedNestedAppends() {
+	var xs, ys, zs []int
+	xs = append(append(xs, 1), 2)
+	xs = append(append(xs[:0], ys...), zs...)
+	xs = append(xs, append(ys, zs...)...)
+	xs = append(append([]int{}, ys...), zs...)
+	_ = append(append(ys, 1), 2)
+
+	// The prepend idiom applies to the outermost call only.
+	xs = append(append(ys, zs...), xs...)
+
+	// A full slice with no spare capacity prevents writes to ys.
+	xs = append(append(ys[:0:0], xs...), zs...)
+	i := len(ys)
+	xs = append(append(ys[:i:i], 1), 2)
+
+	var scratch [10]int
+	xs = append(append(scratch[:0], 1), 2)
+
+	var m map[int][]int
+	m[0] = append(append(m[0], 1), 2)
+	m[0] = append(append(ys, 1), 2)
+
+	append := func(s []int, n int) []int { return s }
+	xs = append(append(ys, 1), 2)
+}
+
+func shadowedAppend() {
+	append := func() []int { return nil }
+	_ = append()
+}
+
 func appendNotInAssignment() {
 	var xs, ys []int
 

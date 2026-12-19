@@ -40,3 +40,26 @@ func suspiciousAppends() {
 
 	_ = zs
 }
+
+func suspiciousNestedAppends() {
+	var xs, ys, zs []int
+
+	/*! append result not assigned to the same slice */
+	xs = append(append(ys, xs...), zs...)
+
+	/*! append result not assigned to the same slice */
+	xs = append(append(ys[:0:len(ys)], xs...), zs...)
+
+	/*! append result not assigned to the same slice */
+	dst := append(append(append(ys[:0], 1), 2), 3)
+	_ = dst
+
+	var a, b struct{ items []int }
+	/*! append result not assigned to the same slice */
+	a.items = append(
+		append(b.items, a.items...), zs...)
+
+	var m map[int][]int
+	/*! append result not assigned to the same slice */
+	m[0], xs = append((append(m[1], 1)), 2), append(xs, 3)
+}
