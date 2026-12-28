@@ -27,7 +27,6 @@ type cachedEngine struct {
 	// Configuration needed to create the engine
 	fset         *token.FileSet
 	buildContext *build.Context
-
 	groupName string
 	debug     bool
 }
@@ -54,8 +53,6 @@ func (ce *cachedEngine) get() (*ruleguard.Engine, error) {
 	return ce.engine, ce.err
 }
 
-// InitEmbeddedRules registers the embedded rule groups as checkers.
-// Each group's rules are loaded when its checker is first instantiated.
 func InitEmbeddedRules() error {
 	rules := rulesdata.PrecompiledRules
 	// Bundle imports would contain additional groups not present in the IR.
@@ -70,9 +67,6 @@ func InitEmbeddedRules() error {
 	rootEngine := ruleguard.NewEngine()
 	rootEngine.InferBuildContext()
 	buildContext := rootEngine.BuildContext
-
-	// The precompiled IR already contains the checker metadata, so there
-	// is no need to load the rules just to discover their groups.
 
 	for i := range rules.RuleGroups {
 		g := &rules.RuleGroups[i]
@@ -91,7 +85,6 @@ func InitEmbeddedRules() error {
 		cache := &cachedEngine{
 			fset:         fset,
 			buildContext: buildContext,
-
 			groupName: g.Name,
 			debug:     ruleguardDebug,
 		}
