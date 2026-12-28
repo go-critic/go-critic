@@ -1,6 +1,7 @@
 package checkers
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/build"
@@ -26,8 +27,8 @@ type cachedEngine struct {
 	// Configuration needed to create the engine
 	fset         *token.FileSet
 	buildContext *build.Context
-	groupName    string
-	debug        bool
+	groupName string
+	debug     bool
 }
 
 func (ce *cachedEngine) get() (*ruleguard.Engine, error) {
@@ -53,43 +54,22 @@ func (ce *cachedEngine) get() (*ruleguard.Engine, error) {
 }
 
 func InitEmbeddedRules() error {
-	filename := "rules/rules.go"
-
-	fset := token.NewFileSet()
-	var groups []ruleguard.GoRuleGroup
-
-	var buildContext *build.Context
-
-	ruleguardDebug := os.Getenv("GOCRITIC_RULEGUARD_DEBUG") != ""
-
-	// First we create an Engine to parse all rules.
-	// We need it to get the structured info about our rules
-	// that will be used to generate checkers.
-	// We introduce an extra scope in hope that rootEngine
-	// will be garbage-collected after we don't need it.
-	// LoadedGroups() returns a slice copy and that's all what we need.
-	{
-		rootEngine := ruleguard.NewEngine()
-		rootEngine.InferBuildContext()
-		buildContext = rootEngine.BuildContext
-
-		loadContext := &ruleguard.LoadContext{
-			Fset:         fset,
-			DebugImports: ruleguardDebug,
-			DebugPrint: func(s string) {
-				fmt.Println("debug:", s)
-			},
-		}
-		if err := rootEngine.LoadFromIR(loadContext, filename, rulesdata.PrecompiledRules); err != nil {
-			return fmt.Errorf("load embedded ruleguard rules: %w", err)
-		}
-		groups = rootEngine.LoadedGroups()
+	rules := rulesdata.PrecompiledRules
+	// Bundle imports would contain additional groups not present in the IR.
+	if len(rules.BundleImports) != 0 {
+		return errors.New("embedded ruleguard rules must not import bundles")
 	}
 
-	// For every rules group we create a cached engine holder.
-	// The engine will be created lazily on first use and then reused.
-	for i := range groups {
-		g := groups[i]
+	fset := token.NewFileSet()
+	ruleguardDebug := os.Getenv("GOCRITIC_RULEGUARD_DEBUG") != ""
+
+	// Infer the build context once for all of the lazy engines.
+	rootEngine := ruleguard.NewEngine()
+	rootEngine.InferBuildContext()
+	buildContext := rootEngine.BuildContext
+
+	for i := range rules.RuleGroups {
+		g := &rules.RuleGroups[i]
 		info := &linter.CheckerInfo{
 			Name:    g.Name,
 			Summary: g.DocSummary,
@@ -105,8 +85,8 @@ func InitEmbeddedRules() error {
 		cache := &cachedEngine{
 			fset:         fset,
 			buildContext: buildContext,
-			groupName:    g.Name,
-			debug:        ruleguardDebug,
+			groupName: g.Name,
+			debug:     ruleguardDebug,
 		}
 
 		collection.AddChecker(info, func(ctx *linter.CheckerContext) (linter.FileWalker, error) {
