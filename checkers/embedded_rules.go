@@ -13,7 +13,6 @@ import (
 	"github.com/go-critic/go-critic/linter"
 
 	"github.com/quasilyte/go-ruleguard/ruleguard"
-	"github.com/quasilyte/go-ruleguard/ruleguard/ir"
 )
 
 //go:generate go run ./rules/precompile.go -rules ./rules/rules.go -o ./rulesdata/rulesdata.go
@@ -28,9 +27,9 @@ type cachedEngine struct {
 	// Configuration needed to create the engine
 	fset         *token.FileSet
 	buildContext *build.Context
-	rules        *ir.File
-	groupName    string
-	debug        bool
+
+	groupName string
+	debug     bool
 }
 
 func (ce *cachedEngine) get() (*ruleguard.Engine, error) {
@@ -47,7 +46,7 @@ func (ce *cachedEngine) get() (*ruleguard.Engine, error) {
 		}
 		engine := ruleguard.NewEngine()
 		engine.BuildContext = ce.buildContext
-		ce.err = engine.LoadFromIR(parseContext, "rules/rules.go", ce.rules)
+		ce.err = engine.LoadFromIR(parseContext, "rules/rules.go", rulesdata.PrecompiledRules)
 		if ce.err == nil {
 			ce.engine = engine
 		}
@@ -58,12 +57,7 @@ func (ce *cachedEngine) get() (*ruleguard.Engine, error) {
 // InitEmbeddedRules registers the embedded rule groups as checkers.
 // Each group's rules are loaded when its checker is first instantiated.
 func InitEmbeddedRules() error {
-	return registerEmbeddedRules(rulesdata.PrecompiledRules, collection.AddChecker)
-}
-
-// registerEmbeddedRules keeps registration separate from the process-wide
-// collection so tests and benchmarks can register an isolated set of rules.
-func registerEmbeddedRules(rules *ir.File, addChecker func(*linter.CheckerInfo, func(*linter.CheckerContext) (linter.FileWalker, error))) error {
+	rules := rulesdata.PrecompiledRules
 	// Bundle imports would contain additional groups not present in the IR.
 	if len(rules.BundleImports) != 0 {
 		return errors.New("embedded ruleguard rules must not import bundles")
@@ -79,8 +73,7 @@ func registerEmbeddedRules(rules *ir.File, addChecker func(*linter.CheckerInfo, 
 
 	// The precompiled IR already contains the checker metadata, so there
 	// is no need to load the rules just to discover their groups.
-	// For every rules group we create a cached engine holder.
-	// The engine will be created lazily on first use and then reused.
+
 	for i := range rules.RuleGroups {
 		g := &rules.RuleGroups[i]
 		info := &linter.CheckerInfo{
@@ -98,12 +91,12 @@ func registerEmbeddedRules(rules *ir.File, addChecker func(*linter.CheckerInfo, 
 		cache := &cachedEngine{
 			fset:         fset,
 			buildContext: buildContext,
-			rules:        rules,
-			groupName:    g.Name,
-			debug:        ruleguardDebug,
+
+			groupName: g.Name,
+			debug:     ruleguardDebug,
 		}
 
-		addChecker(info, func(ctx *linter.CheckerContext) (linter.FileWalker, error) {
+		collection.AddChecker(info, func(ctx *linter.CheckerContext) (linter.FileWalker, error) {
 			engine, err := cache.get()
 			if err != nil {
 				return nil, err
