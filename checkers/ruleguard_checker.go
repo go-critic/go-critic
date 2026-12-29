@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/go-critic/go-critic/linter"
 
@@ -108,7 +109,30 @@ func newErrorHandler(failOnErrorFlag string) (*parseErrorHandler, error) {
 	return &h, nil
 }
 
+var ruleguardEngines sync.Map // settings -> func() (*ruleguard.Engine, error)
+
+// newRuleguardChecker loads the rules once per settings: an engine is safe for concurrent use.
 func newRuleguardChecker(info *linter.CheckerInfo, ctx *linter.CheckerContext) (*ruleguardChecker, error) {
+	key := ""
+	for _, name := range []string{"rules", "failOn", "enable", "disable"} {
+		key += info.Params.String(name) + "\x00"
+	}
+	key += fmt.Sprint(info.Params.Bool("failOnError"))
+	load, _ := ruleguardEngines.LoadOrStore(key, sync.OnceValues(func() (*ruleguard.Engine, error) {
+		c, err := loadRuleguardChecker(info, ctx)
+		if err != nil {
+			return nil, err
+		}
+		return c.engine, nil
+	}))
+	engine, err := load.(func() (*ruleguard.Engine, error))()
+	if err != nil {
+		return nil, err
+	}
+	return &ruleguardChecker{ctx: ctx, debugGroup: info.Params.String("debug"), engine: engine}, nil
+}
+
+func loadRuleguardChecker(info *linter.CheckerInfo, ctx *linter.CheckerContext) (*ruleguardChecker, error) {
 	c := &ruleguardChecker{
 		ctx:        ctx,
 		debugGroup: info.Params.String("debug"),
