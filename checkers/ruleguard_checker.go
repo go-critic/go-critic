@@ -259,7 +259,7 @@ func (c *ruleguardChecker) WalkFile(f *ast.File) {
 		return
 	}
 
-	runRuleguardEngine(c.ctx, f, c.engine, &ruleguard.RunContext{
+	runRuleguardEngine(c.ctx, f, c.engine, nil, &ruleguard.RunContext{
 		Debug: c.debugGroup,
 		DebugPrint: func(s string) {
 			fmt.Fprintln(os.Stderr, s)
@@ -272,7 +272,7 @@ func (c *ruleguardChecker) WalkFile(f *ast.File) {
 	})
 }
 
-func runRuleguardEngine(ctx *linter.CheckerContext, f *ast.File, e *ruleguard.Engine, runCtx *ruleguard.RunContext) {
+func runRuleguardEngine(ctx *linter.CheckerContext, f *ast.File, e *ruleguard.Engine, skipReport func(*ruleguard.ReportData) bool, runCtx *ruleguard.RunContext) {
 	type ruleguardReport struct {
 		pos     token.Pos
 		message string
@@ -281,6 +281,9 @@ func runRuleguardEngine(ctx *linter.CheckerContext, f *ast.File, e *ruleguard.En
 	var reports []ruleguardReport
 
 	runCtx.Report = func(data *ruleguard.ReportData) {
+		if skipReport != nil && skipReport(data) {
+			return
+		}
 		// TODO(quasilyte): investigate whether we should add a rule name as
 		// a message prefix here.
 		r := ruleguardReport{

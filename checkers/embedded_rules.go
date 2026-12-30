@@ -131,7 +131,7 @@ type embeddedRuleguardChecker struct {
 }
 
 func (c *embeddedRuleguardChecker) WalkFile(f *ast.File) {
-	runRuleguardEngine(c.ctx, f, c.engine, &ruleguard.RunContext{
+	runRuleguardEngine(c.ctx, f, c.engine, c.skipReport, &ruleguard.RunContext{
 		Pkg:         c.ctx.Pkg,
 		Types:       c.ctx.TypesInfo,
 		Sizes:       c.ctx.SizesInfo,
@@ -139,4 +139,27 @@ func (c *embeddedRuleguardChecker) WalkFile(f *ast.File) {
 		Fset:        c.ctx.FileSet,
 		TruncateLen: 100,
 	})
+}
+
+func (c *embeddedRuleguardChecker) skipReport(data *ruleguard.ReportData) bool {
+	// Replacing the receiver's fallback Write call inside WriteString
+	// would make the method call itself.
+	fn := data.Func
+	if data.RuleInfo.Group.Name != "preferStringWriter" || fn == nil || fn.Name.Name != "WriteString" {
+		return false
+	}
+	if fn.Recv.NumFields() != 1 || len(fn.Recv.List[0].Names) == 0 {
+		return false
+	}
+	call, ok := data.Node.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Write" {
+		return false
+	}
+	id, ok := ast.Unparen(sel.X).(*ast.Ident)
+	recv := c.ctx.TypesInfo.Defs[fn.Recv.List[0].Names[0]]
+	return ok && recv != nil && c.ctx.TypesInfo.Uses[id] == recv
 }
