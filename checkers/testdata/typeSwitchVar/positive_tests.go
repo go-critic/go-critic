@@ -5,6 +5,29 @@ type point struct {
 	y int
 }
 
+func guarded(v interface{}) int {
+	/*! 1 case can use x instead of a type assertion */
+	switch x := v.(type) {
+	case int:
+		return x + 1
+	case int32:
+		return int(v.(int32) + 1)
+	}
+	return 0
+}
+
+func multiple(v interface{}) int {
+	type alias = int
+	/*! 2 cases can use x instead of a type assertion */
+	switch x := v.(type) {
+	case int:
+		return x + v.(alias) + v.(int)
+	case *point:
+		return v.(*point).x
+	}
+	return 0
+}
+
 func f1() int {
 	var v interface{} = point{1, 2}
 
